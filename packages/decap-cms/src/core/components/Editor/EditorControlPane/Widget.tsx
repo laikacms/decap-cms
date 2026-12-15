@@ -139,7 +139,7 @@ export default class Widget extends Component<WidgetProps> {
       || this.props.hasErrors !== nextProps.hasErrors
       || this.props.errorListId !== nextProps.errorListId
       || this.props.hintId !== nextProps.hintId
-      // `useGetAsset` hands out a new `getAsset` once asset loads settle. The
+      // `useGetAsset` hands out a new `getAsset` when an asset has loaded. The
       // image control resolves its thumbnail in an effect keyed on it, so a
       // blocked update here leaves the thumbnail on the empty placeholder.
       || this.props.getAsset !== nextProps.getAsset
