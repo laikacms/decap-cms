@@ -532,7 +532,7 @@ export default function ConnectedEditorControl(props: ConnectedEditorControlProp
     () => stable.validateMetaField(collection),
     [collection],
   );
-  const boundGetAssetForEntry = useGetAsset(collection, stable.getEntry());
+  const boundGetAssetForEntry = useGetAsset(collection, stable.getEntry);
 
   const inner = (
     <EditorControl

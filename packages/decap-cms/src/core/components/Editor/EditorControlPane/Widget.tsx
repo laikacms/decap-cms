@@ -152,6 +152,10 @@ export default class Widget extends Component<WidgetProps> {
       // via `onChange` on its next render, so a blocked update here silently
       // drops "Choose selected" (DCMS-2476).
       || this.props.mediaPaths !== nextProps.mediaPaths
+      // `useGetAsset` hands out a new `getAsset` when an asset has loaded. The
+      // image control resolves its thumbnail in an effect keyed on it, so a
+      // blocked update here leaves the thumbnail on the empty placeholder.
+      || this.props.getAsset !== nextProps.getAsset
     );
   }
 
