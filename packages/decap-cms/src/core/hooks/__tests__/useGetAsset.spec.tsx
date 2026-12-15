@@ -8,7 +8,8 @@
  * the asset landed in `state.medias`, and nothing re-ran the effect. Seen live as
  * every thumbnail in the editor being the same empty `blob:` image.
  *
- * Real store, real `getAsset` thunk, real `medias` reducer, real ImagePreview.
+ * Real store, real `getAsset` thunk, real `medias` reducer, real ImagePreview,
+ * real Widget and image control.
  */
 import { act, render, renderHook } from '@testing-library/react';
 import React from 'react';
@@ -18,10 +19,13 @@ import { thunk } from 'redux-thunk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addAsset, boundGetAsset, loadAssetFailure, loadAssetRequest, loadAssetSuccess } from '@/core/actions/media';
+import Widget from '@/core/components/Editor/EditorControlPane/Widget';
 import { useGetAsset } from '@/core/hooks/useGetAsset';
-import mediasReducer from '@/core/reducers/medias';
+import { useAppSelector } from '@/core/hooks/useRedux';
+import mediasReducer, { selectIsLoadingAsset } from '@/core/reducers/medias';
 import { createAssetProxy } from '@/core/valueObjects/AssetProxy';
 import ImagePreview from '@/widgets/image/ImagePreview';
+import { DecapCmsWidgetImage } from '@/widgets/image/index';
 
 import type { Medias } from '@/core/reducers/medias';
 import type { CmsCollectionState, CmsEntry, CmsEntryField } from '@/lib/util/index';
@@ -37,6 +41,9 @@ const PUBLIC_URL = 'https://assets.example.com/photo.jpg';
 
 const field = { name: 'image', widget: 'image' } as unknown as CmsEntryField;
 const entry = { slug: 'home', data: {} } as unknown as CmsEntry;
+// One object, as in the store: `Widget` also updates when `mediaPaths` changes,
+// so a new object per render would hide a blocked `getAsset`.
+const mediaPaths = {};
 
 function buildStore(medias: Medias) {
   return createStore(
@@ -72,6 +79,45 @@ describe('useGetAsset', () => {
     const { container } = render(
       <Provider store={store}>
         <Thumbnail />
+      </Provider>,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:empty.svg');
+
+    act(() => {
+      store.dispatch(addAsset(createAssetProxy({ path: PATH, url: PUBLIC_URL })));
+      store.dispatch(loadAssetSuccess(PATH));
+    });
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(PUBLIC_URL);
+  });
+
+  // The control pane renders controls through `Widget`, whose
+  // `shouldComponentUpdate` has to let the new `getAsset` pass.
+  it('swaps the placeholder in the image control, through the Widget wrapper', () => {
+    const store = buildStore({ [PATH]: { asset: undefined, isLoading: true, error: null } });
+    const collection = newCollection();
+
+    function Control() {
+      const getAsset = useGetAsset(collection, entry);
+      const isLoadingAsset = useAppSelector((state: any) => selectIsLoadingAsset(state.medias));
+      const props = {
+        controlComponent: DecapCmsWidgetImage.controlComponent,
+        value: 'photo.jpg',
+        field,
+        getAsset,
+        isLoadingAsset,
+        mediaPaths,
+        classNameWrapper: '',
+        uniqueFieldId: 'image-field-1',
+        t: (key: string) => key,
+        onRemoveMediaControl: vi.fn(),
+      } as unknown as React.ComponentProps<typeof Widget>;
+      return <Widget {...props} />;
+    }
+
+    const { container } = render(
+      <Provider store={store}>
+        <Control />
       </Provider>,
     );
     expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:empty.svg');
