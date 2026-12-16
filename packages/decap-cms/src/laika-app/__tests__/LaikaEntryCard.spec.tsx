@@ -14,7 +14,7 @@ vi.mock('@/core/i18n', () => ({
 }));
 
 vi.mock('../../core/hooks/useGetAsset', () => ({
-  useGetAsset: () => () => ({ toString: () => 'asset://example.png' }),
+  useGetAsset: () => (path: string) => ({ toString: () => path }),
 }));
 
 vi.mock('../../core/reducers/collections', () => ({
@@ -78,5 +78,41 @@ describe('LaikaEntryCard', () => {
       </MemoryRouter>,
     );
     expect(getByText('Posts')).toBeInTheDocument();
+  });
+
+  // GHSA-x5xc-5mj7-9vvw: the image comes from entry content, so it must never
+  // reach the generated stylesheet, where it could add its own declarations.
+  it('sets the card image as an inline style', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LaikaEntryCard
+          {...baseProps}
+          entry={{ slug: 'x', data: { image: 'https://example.com/x);position:fixed;z-index:99999' } } as any}
+          inferredFields={{ imageField: 'image' } as any}
+          viewStyle="VIEW_STYLE_GRID"
+        />
+      </MemoryRouter>,
+    );
+    const css = Array.from(document.styleSheets)
+      .flatMap(sheet => Array.from(sheet.cssRules))
+      .map(rule => rule.cssText)
+      .join('\n');
+    expect(css).not.toContain('example.com');
+    expect(container.querySelector('[style*="example.com"]')).toBeInTheDocument();
+  });
+
+  // GHSA-9fg8-wxhv-7v3f: encodeURI threw on a lone surrogate.
+  it.each(['VIEW_STYLE_LIST', 'VIEW_STYLE_GRID'])('renders when the image is a lone surrogate (%s)', viewStyle => {
+    const { getByText } = render(
+      <MemoryRouter>
+        <LaikaEntryCard
+          {...baseProps}
+          entry={{ slug: 'x', data: { image: 'https://example.com/\uD800' } } as any}
+          inferredFields={{ imageField: 'image' } as any}
+          viewStyle={viewStyle}
+        />
+      </MemoryRouter>,
+    );
+    expect(getByText('Title for x')).toBeInTheDocument();
   });
 });

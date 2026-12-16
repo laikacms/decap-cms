@@ -2,11 +2,11 @@ import styled from '@emotion/styled';
 import React from 'react';
 import { Link } from 'react-router-dom';
 
+import { cssUrl } from '@/core/components/Collection/Entries/EntryCard';
 import { useGetAsset } from '@/core/hooks/useGetAsset';
 import { useTranslate } from '@/core/i18n';
 import { selectEntryCollectionTitle } from '@/core/reducers/collections';
 import { colors, lengths } from '@/ui/default/index';
-import { laikaShouldForwardProp } from '@/ui/styled';
 import { handleNavItemKeyDown, navItemProps } from './listNav';
 import { LaikaBadge } from './ui';
 
@@ -107,10 +107,7 @@ const GridCardLink = styled(Link)`
   }
 `;
 
-const GridImage = styled('div', { shouldForwardProp: laikaShouldForwardProp })<{
-  $src: string,
-}>`
-  background-image: url(${({ $src }) => $src});
+const GridImage = styled.div`
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -179,8 +176,8 @@ function LaikaEntryCard({
   const path = `/collections/${collection.name}/entries/${entry.slug}`;
   const entryData = entry.data as Record<string, unknown> | undefined;
   const imageField = inferredFields.imageField ?? '';
-  let image = imageField ? (entryData?.[imageField] as string | undefined) : undefined;
-  if (image) image = encodeURI(image);
+  const imageValue = imageField ? entryData?.[imageField] : undefined;
+  const image = typeof imageValue === 'string' ? imageValue : undefined;
 
   const [resolvedImageUrl, setResolvedImageUrl] = React.useState<string | undefined>(undefined);
 
@@ -211,7 +208,7 @@ function LaikaEntryCard({
       <GRID_CONTAINER_OVERRIDE>
         <GridCard>
           <GridCardLink to={path} {...navItemProps} onKeyDown={handleNavItemKeyDown}>
-            {resolvedImageUrl ? <GridImage $src={resolvedImageUrl} /> : null}
+            {resolvedImageUrl ? <GridImage style={{ backgroundImage: cssUrl(resolvedImageUrl) }} /> : null}
             <GridBody>
               {collectionLabel ? <ListCollectionLabel>{collectionLabel}</ListCollectionLabel> : null}
               <GridTitle>{summary}</GridTitle>
