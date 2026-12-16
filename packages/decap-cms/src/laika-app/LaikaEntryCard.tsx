@@ -2,8 +2,7 @@ import styled from '@emotion/styled';
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-import { cssUrl } from '@/core/components/Collection/Entries/EntryCard';
-import { useGetAsset } from '@/core/hooks/useGetAsset';
+import { CardImage } from '@/core/components/Collection/Entries/EntryCard';
 import { useTranslate } from '@/core/i18n';
 import { selectEntryCollectionTitle } from '@/core/reducers/collections';
 import { colors, lengths } from '@/ui/default/index';
@@ -107,13 +106,6 @@ const GridCardLink = styled(Link)`
   }
 `;
 
-const GridImage = styled.div`
-  background-position: center center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  height: 150px;
-`;
-
 const GridBody = styled.div`
   display: flex;
   flex-direction: column;
@@ -170,7 +162,6 @@ function LaikaEntryCard({
   workflowStatus,
 }: EntryCardRenderProps) {
   const t = useTranslate();
-  const getAsset = useGetAsset(collection, entry);
 
   const summary = selectEntryCollectionTitle(collection, entry);
   const path = `/collections/${collection.name}/entries/${entry.slug}`;
@@ -178,17 +169,6 @@ function LaikaEntryCard({
   const imageField = inferredFields.imageField ?? '';
   const imageValue = imageField ? entryData?.[imageField] : undefined;
   const image = typeof imageValue === 'string' ? imageValue : undefined;
-
-  const [resolvedImageUrl, setResolvedImageUrl] = React.useState<string | undefined>(undefined);
-
-  React.useEffect(() => {
-    if (!image || !imageField) {
-      setResolvedImageUrl(undefined);
-      return;
-    }
-    const asset = getAsset(image, imageField as any);
-    setResolvedImageUrl(asset.toString());
-  }, [getAsset, image, imageField]);
 
   function statusLabel(status: string) {
     switch (status) {
@@ -208,7 +188,7 @@ function LaikaEntryCard({
       <GRID_CONTAINER_OVERRIDE>
         <GridCard>
           <GridCardLink to={path} {...navItemProps} onKeyDown={handleNavItemKeyDown}>
-            {resolvedImageUrl ? <GridImage style={{ backgroundImage: cssUrl(resolvedImageUrl) }} /> : null}
+            {image ? <CardImage collection={collection} entry={entry} image={image} imageField={imageField} /> : null}
             <GridBody>
               {collectionLabel ? <ListCollectionLabel>{collectionLabel}</ListCollectionLabel> : null}
               <GridTitle>{summary}</GridTitle>
