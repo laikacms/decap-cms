@@ -86,13 +86,41 @@ const CardBody = styled.div<{ $hasImage?: boolean }>`
   }
 `;
 
-const CardImage = styled.div<{ $src: string }>`
-  background-image: url(${props => props.$src});
+// The image comes from entry content, so it must only ever be the url()
+// argument. Quoting it as a CSS string, with the characters that could end the
+// string or the line escaped, keeps `)` and `;` inside it, and setting it as an
+// inline style lets the browser parse it as a background-image value and
+// nothing else. Interpolating it into the emotion template did neither.
+export function cssUrl(value: string): string {
+  return `url("${value.replace(/["\\\n\r\f]/g, c => `\\${c.charCodeAt(0).toString(16)} `)}")`;
+}
+
+const StyledCardImage = styled.div`
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
   height: 150px;
 `;
+
+interface CardImageProps {
+  collection: CmsCollectionState;
+  entry: CmsEntry;
+  image: string;
+  imageField: string;
+}
+
+// A component of its own, so that an asset that has loaded re-renders only the
+// images and not every card in the list.
+function CardImage({ collection, entry, image, imageField }: CardImageProps) {
+  const getAsset = useGetAsset(collection, () => entry);
+  const [url, setUrl] = useState('');
+
+  useEffect(() => {
+    setUrl(getAsset(image, imageField as any).toString());
+  }, [getAsset, image, imageField]);
+
+  return url ? <StyledCardImage className="CardImage" style={{ backgroundImage: cssUrl(url) }} /> : null;
+}
 
 const TitleIcons = styled.div`
   display: flex;
@@ -152,25 +180,17 @@ export default function EntryCard({
   workflowStatus,
 }: EntryCardProps) {
   const t = useTranslate();
-  const getAsset = useGetAsset(collection, entry);
 
   const summary = selectEntryCollectionTitle(collection, entry);
   const path = `/collections/${collection.name}/entries/${entry.slug}`;
   const entryData = entry.data as Record<string, unknown> | undefined;
   const imageField = inferredFields.imageField ?? '';
-  let image = imageField ? (entryData?.[imageField] as string | undefined) : undefined;
-  if (image) image = encodeURI(image);
-
-  const [resolvedImageUrl, setResolvedImageUrl] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (!image || !imageField) {
-      setResolvedImageUrl(undefined);
-      return;
-    }
-    const asset = getAsset(image, imageField as any);
-    setResolvedImageUrl(asset.toString());
-  }, [getAsset, image, imageField]);
+  // Passed to getAsset exactly as stored, like every other widget does. It used
+  // to be encodeURI'd here to keep spaces from breaking an unquoted url(), which
+  // `cssUrl` now handles; the encoding broke lookups of repository paths with
+  // spaces, and threw on a lone UTF-16 surrogate, taking the whole list down.
+  const imageValue = imageField ? entryData?.[imageField] : undefined;
+  const image = typeof imageValue === 'string' ? imageValue : undefined;
 
   function getStatusLabel(status: string) {
     switch (status) {
@@ -222,7 +242,7 @@ export default function EntryCard({
               </TitleIcons>
             </CardHeading>
           </CardBody>
-          {resolvedImageUrl ? <CardImage className="CardImage" $src={resolvedImageUrl} /> : null}
+          {image ? <CardImage collection={collection} entry={entry} image={image} imageField={imageField} /> : null}
         </GridCardLink>
       </GridCard>
     );
